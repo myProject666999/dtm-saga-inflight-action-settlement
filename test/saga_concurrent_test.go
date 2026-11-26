@@ -37,8 +37,7 @@ func TestSagaConRollbackNormal(t *testing.T) {
 	assert.Equal(t, StatusAborting, getTransStatus(sagaCon.Gid))
 	cronTransOnce(t, gid)
 	assert.Equal(t, StatusFailed, getTransStatus(sagaCon.Gid))
-	// TODO should fix this
-	// assert.Equal(t, []string{StatusSucceed, StatusFailed, StatusSucceed, StatusSucceed}, getBranchesStatus(sagaCon.Gid))
+	assert.Equal(t, []string{StatusSucceed, StatusFailed, StatusSucceed, StatusSucceed}, getBranchesStatus(sagaCon.Gid))
 }
 
 func TestSagaConRollbackOrder(t *testing.T) {

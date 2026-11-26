@@ -30,17 +30,30 @@ type Store struct {
 // NewStore will return the boltdb implement
 // TODO: change to options
 func NewStore(dataExpire int64, retryInterval int64) *Store {
+	s, err := NewStoreAt("./dtm.bolt", dataExpire, retryInterval)
+	dtmimp.E2P(err)
+	return s
+}
+
+// NewStoreAt opens a boltdb store at dbPath. It is useful for tests that need
+// an isolated database in a temporary directory.
+func NewStoreAt(dbPath string, dataExpire int64, retryInterval int64) (*Store, error) {
 	s := &Store{
 		dataExpire:    dataExpire,
 		retryInterval: retryInterval,
 	}
 
-	db, err := bolt.Open("./dtm.bolt", 0666, &bolt.Options{Timeout: 1 * time.Second})
-	dtmimp.E2P(err)
+	db, err := bolt.Open(dbPath, 0666, &bolt.Options{Timeout: 1 * time.Second})
+	if err != nil {
+		return nil, err
+	}
 
 	// NOTE: we must ensure all buckets is exists before we use it
 	err = initializeBuckets(db)
-	dtmimp.E2P(err)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 
 	// TODO:
 	//   1. refactor this code
@@ -49,10 +62,31 @@ func NewStore(dataExpire int64, retryInterval int64) *Store {
 		time.Duration(dataExpire)*time.Second,
 		db,
 	)
-	dtmimp.E2P(err)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 
 	s.boltDb = db
-	return s
+	return s, nil
+}
+
+// Close closes the underlying boltdb database.
+func (s *Store) Close() error {
+	return s.boltDb.Close()
+}
+
+// SnapshotIndexEntries returns a point-in-time copy of the cron index bucket.
+// It is intended for tests and diagnostics.
+func (s *Store) SnapshotIndexEntries() (map[string]string, error) {
+	entries := map[string]string{}
+	err := s.boltDb.View(func(t *bolt.Tx) error {
+		return t.Bucket(bucketIndex).ForEach(func(k, v []byte) error {
+			entries[string(k)] = string(v)
+			return nil
+		})
+	})
+	return entries, err
 }
 
 func initializeBuckets(db *bolt.DB) error {

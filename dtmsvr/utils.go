@@ -30,9 +30,11 @@ var e2p = dtmimp.E2P
 
 var conf = &config.Config
 
+var getStore = registry.GetStore
+
 // GetStore returns storage.Store
 func GetStore() storage.Store {
-	return registry.GetStore()
+	return getStore()
 }
 
 // TransProcessedTestChan only for test usage. when transaction processed once, write gid to this chan

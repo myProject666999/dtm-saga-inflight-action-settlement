@@ -228,6 +228,14 @@ func (t *TransGlobal) getBranchResult(ctx context.Context, branch *TransBranch) 
 
 func (t *TransGlobal) execBranch(ctx context.Context, branch *TransBranch, branchPos int) error {
 	status, err := t.getBranchResult(ctx, branch)
+	t.applyBranchResult(branch, branchPos, status, err)
+	return err
+}
+
+// applyBranchResult persists branch status and updates cron metadata. All
+// mutable TransGlobal and branch writes for concurrently processed saga
+// branches are funneled through this method on the ProcessOnce goroutine.
+func (t *TransGlobal) applyBranchResult(branch *TransBranch, branchPos int, status string, err error) {
 	if status != "" {
 		t.changeBranchStatus(branch, status, branchPos)
 	}
@@ -256,7 +264,6 @@ func (t *TransGlobal) execBranch(ctx context.Context, branch *TransBranch, branc
 			}
 		}
 	}
-	return err
 }
 
 func (t *TransGlobal) getNextCronInterval(ctype cronType) int64 {
